@@ -1,7 +1,7 @@
 ﻿(() => {
 /**
  * Andy Stats Clock
- * v1.0.9
+ * v1.0.10 (jeffreytigch rolling-dial fork of maglerod/andy-stats-clock)
  * ------------------------------------------------------------------
  * Developed by: Andreas ("AndyBonde") with some help from AI :).
  *
@@ -20,7 +20,7 @@
  */
   const CARD_TAG = "andy-stats-clock";
   const EDITOR_TAG = "andy-stats-clock-editor";
-  const VERSION = "v1.0.9"
+  const VERSION = "v1.0.10"
 
   console.info(
     `%c Andy Stats Clock %c ${VERSION} loaded `,
@@ -49,6 +49,10 @@ const fireEvent = (node, type, detail, options) => {
     type: `custom:${CARD_TAG}`,
     clock_mode: "24h", // "24h" | "12h"
     show_hour_labels: true,
+    // Rolling 24h dial: rotates hour labels so the current hour is at the top.
+    // The data array must be chronological, starting at the current hour (HH:00).
+    // Intended for 24h mode. Minute/second hands are hidden in this mode.
+    rolling_dial: false,
     start_angle: -7.5,
     end_angle: 352.5,
     radius: 45,
@@ -1144,10 +1148,12 @@ _getHistoryForDay(lc, hass, stateObj, dayOffset) {
         }
 
         const radius = cfg.radius || 45;
+        const rollingDial =
+          cfg.rolling_dial === true && (cfg.clock_mode || "24h") === "24h";
         const layers = this._buildLayerData(cfg, hass);
         const hourSweeper = this._buildHourSweeper(cfg, hass);
-        const minuteSweeper = this._buildMinuteSweeper(cfg);
-        const secondSweeper = this._buildSecondSweeper(cfg);
+        const minuteSweeper = rollingDial ? null : this._buildMinuteSweeper(cfg);
+        const secondSweeper = rollingDial ? null : this._buildSecondSweeper(cfg);
         const maxRadius = Math.max(
           radius + 4,
           ...layers.map((l) => l.rOuter + 4)
@@ -1880,9 +1886,10 @@ _getClockGeometryLabels(cfg) {
         const span = geom.span;
         const segments = segmentCount || n;
         const step = span / segments;
-        // Array values normally start at midnight. Rolling 24-hour arrays may
-        // start at the current hour; start_hour keeps their clock position aligned.
-        const configuredStartHour = Number(lc && lc.start_hour);
+        // Array values normally start at midnight. Rolling 24-hour arrays start
+        // at the current hour; rolling_dial always pins the first value at the top.
+        const rollingDial = cfg.rolling_dial === true && geom.mode === "24h";
+        const configuredStartHour = rollingDial ? 0 : Number(lc && lc.start_hour);
         const startHour = Number.isFinite(configuredStartHour) ? configuredStartHour : 0;
         const hoursOnDial = geom.mode === "12h" ? 12 : 24;
         const baseStart = geom.start + (startHour * span) / hoursOnDial;
@@ -2164,7 +2171,8 @@ _getClockGeometryLabels(cfg) {
         const span = geom.span;
         const segments = layer.segmentCount || n;
         const step = span / segments;
-        const configuredStartHour = Number(layer && layer.cfg && layer.cfg.start_hour);
+        const rollingDial = cfg.rolling_dial === true && geom.mode === "24h";
+        const configuredStartHour = rollingDial ? 0 : Number(layer && layer.cfg && layer.cfg.start_hour);
         const startHour = Number.isFinite(configuredStartHour) ? configuredStartHour : 0;
         const hoursOnDial = geom.mode === "12h" ? 12 : 24;
         const angleCenter =
@@ -2233,6 +2241,8 @@ _renderHourLabelsSvg(cfg, r) {
   const hours = geom.hours;
   const span = geom.span;
   const step = span / hours;
+  const rollingDial = cfg.rolling_dial === true && mode === "24h";
+  const rollingStartHour = rollingDial ? new Date().getHours() : 0;
 
   let out = "";
 
@@ -2245,7 +2255,7 @@ _renderHourLabelsSvg(cfg, r) {
       // 0..11 -> 12,1,2,...,11
       label = i === 0 ? 12 : i;
     } else {
-      label = i;
+      label = (rollingStartHour + i) % 24;
     }
 
     out += `
@@ -2330,13 +2340,21 @@ _renderHourLabelsSvg(cfg, r) {
         let hourFraction = 0;
 
         const now = new Date();
-        hourFraction = now.getHours() + now.getMinutes() / 60;
-        
-
-        if (geom.mode === "12h") {
-          hourFraction = ((hourFraction % 12) + 12) % 12;
+        if (cfg.rolling_dial === true && geom.mode === "24h") {
+          // Rolling dial: the hour hand marks the current minute within the
+          // first (current-hour) sector at the top of the dial.
+          hourFraction =
+            now.getMinutes() / 60 +
+            now.getSeconds() / 3600 +
+            now.getMilliseconds() / 3600000;
         } else {
-          hourFraction = ((hourFraction % 24) + 24) % 24;
+          hourFraction = now.getHours() + now.getMinutes() / 60;
+
+          if (geom.mode === "12h") {
+            hourFraction = ((hourFraction % 12) + 12) % 12;
+          } else {
+            hourFraction = ((hourFraction % 24) + 24) % 24;
+          }
         }
 
         const t = hourFraction / totalHours;
@@ -3196,6 +3214,14 @@ _renderHourLabelsSvg(cfg, r) {
                 ></ha-switch>
               </ha-formfield>
 
+              <ha-formfield label="Rolling 24h window (current hour at top)">
+                <ha-switch
+                  .checked=${cfg.rolling_dial === true}
+                  @change=${(e) =>
+                    this._updateRoot("rolling_dial", e.target.checked)}
+                ></ha-switch>
+              </ha-formfield>
+
               <ha-formfield label="Show minute ticks on outer ring">
                 <ha-switch
                   .checked=${!!(cfg.outer_ticks && cfg.outer_ticks.enabled)}
@@ -4025,7 +4051,9 @@ _renderHourLabelsSvg(cfg, r) {
                   <div class="small">
                     Use 0 when the first array value is midnight. For a rolling
                     24-hour array, enter the hour represented by its first value;
-                    the ring then keeps 00:00 at the top.
+                    the ring then keeps 00:00 at the top. Ignored when
+                    "Rolling 24h window" is enabled (the first value is always at
+                    the top).
                   </div>
 
                   ${(

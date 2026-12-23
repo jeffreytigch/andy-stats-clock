@@ -1,5 +1,20 @@
 # Changelog
 
+## [v1.0.10] - jeffreytigch fork
+
+### Added
+
+- **Rolling 24-hour dial** (`rolling_dial: true`):
+  - Rotates the 24h hour labels so the current hour is at the top
+    (`12, 13, ... 11` instead of fixed `0..23`).
+  - Pins the first value of an array layer at the top; use a chronological
+    24-hour array starting at the current hour (`HH:00`).
+  - `start_hour` is ignored for layers while `rolling_dial` is enabled.
+  - The hour hand marks the current minute within the first hour segment;
+    minute and second hands are hidden in rolling mode.
+  - Added a "Rolling 24h window (current hour at top)" switch to the visual
+    editor and updated the `start_hour` helper text.
+
 ## [Unreleased] - sxdjt fork
 
 ### Changed

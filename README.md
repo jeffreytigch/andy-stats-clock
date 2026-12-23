@@ -1,4 +1,11 @@
-# 📟 Andy Stats Clock – v1.0.9
+# 📟 Andy Stats Clock – v1.0.10 (jeffreytigch fork)
+
+> **Fork note:** This is a public fork of
+> [maglerod/andy-stats-clock](https://github.com/maglerod/andy-stats-clock),
+> maintained by [jeffreytigch](https://github.com/jeffreytigch). It keeps the
+> upstream card compatible and adds a **rolling 24-hour dial** (`rolling_dial`)
+> that rotates hour labels so the current hour is at the top. See
+> [Rolling 24-hour dial](#rolling-24-hour-dial) for details.
 
 ## Project status — no longer actively maintained
 
@@ -48,6 +55,7 @@ Each ring can be configured independently with:
 Supports:
 * 24h mode (00–23, full-day representation)
 * 12h mode (AM/PM logic with correct data slicing)
+* Rolling 24-hour window (`rolling_dial: true`, 24h mode): current hour at the top, following hours clockwise, with rotating hour labels and an hour hand that marks the current minute inside the first hour segment.
 The card automatically adjusts all values based on whether the current time is AM or PM.
 
 ✔ Three animated clock hands
@@ -147,7 +155,7 @@ Use this method if the card is not yet listed in the HACS store.
 2. Click the **⋮ (three dots)** menu in the top right.
 3. Select **Custom repositories**.
 4. Add the repository:
-   - **Repository**: `https://github.com/maglerod/andy-stats-clock`
+   - **Repository**: `https://github.com/jeffreytigch/andy-stats-clock`
    - **Category**: **Lovelace**
 5. Click **Add**.
 6. Go to **Frontend** in HACS.
@@ -158,7 +166,8 @@ Use this method if the card is not yet listed in the HACS store.
 ---
 
 ### Option C — Manual installation (no HACS)
-1. Download `andy-stats-clock.js` from this repository.
+1. Download `dist/andy-stats-clock.js` from this repository
+   (`jeffreytigch/andy-stats-clock`).
 2. Copy the file to your Home Assistant configuration directory: /config/www/andy-stats-clock.js
 
 ### Add as a resource (if needed)
@@ -203,4 +212,48 @@ bottom_layers:
   - id: price
     type: entity
     entity: sensor.nordpool_kwh_se3_sek_3_10_025
+```
+
+## Rolling 24-hour dial
+
+Set `rolling_dial: true` to turn the 24h clock into a rolling 24-hour window:
+
+* The **current hour is always at the top**, with real hour labels rotating
+  clockwise (`12, 13, 14, ... 11`). Labels update when the card rerenders
+  (Home Assistant `hass` updates / entity state updates).
+* The first value of the layer's array is drawn at the top. Values continue
+  clockwise in chronological order. Use a chronological 24-hour array that
+  starts at the current hour (`HH:00`), not a time-of-day array starting at
+  midnight.
+* `null` / missing values are skipped (left blank). This is useful when future
+  prices have not been published yet.
+* The hour hand marks the current minute within the first hour segment. The
+  minute and second hands are hidden in this mode.
+* `start_hour` is ignored when `rolling_dial` is enabled (first value = top).
+* Only applies to `clock_mode: 24h`. Use 15-minute (or hourly) sensor updates
+  for the top label and hour hand to advance promptly.
+
+Example (quarter-hour prices in a chronological `rolling_24h` attribute):
+
+```yaml
+type: custom:andy-stats-clock
+clock_mode: 24h
+rolling_dial: true
+show_hour_labels: true
+layers:
+  - id: price_rolling_24h
+    name: Electricity price — next 24 hours
+    type: price
+    entity: sensor.example_prices
+    price_source: array
+    attribute: rolling_24h
+    thickness: 14
+    color_mode: gradient
+    gradient:
+      from: "#43a047"
+      to: "#e53935"
+center_layers:
+  - id: price
+    type: entity
+    entity: sensor.example_prices
 ```
