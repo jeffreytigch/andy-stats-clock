@@ -2,10 +2,12 @@
 
 > **Fork note:** This is a public fork of
 > [maglerod/andy-stats-clock](https://github.com/maglerod/andy-stats-clock),
-> maintained by [jeffreytigch](https://github.com/jeffreytigch). It keeps the
+> created by [jeffreytigch](https://github.com/jeffreytigch). It keeps the
 > upstream card compatible and adds a **rolling 24-hour dial** (`rolling_dial`)
 > that rotates hour labels so the current hour is at the top. See
 > [Rolling 24-hour dial](#rolling-24-hour-dial) for details.
+>
+> This project will not be maintained by jeffreytigch - I am publishing this only for documentation purposes, but have no intent to be a maintainer of a project.
 
 ## Project status — no longer actively maintained
 
